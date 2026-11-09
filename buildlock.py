@@ -7,7 +7,7 @@ except ImportError:
     fcntl = None
     import msvcrt
 
-LOCK_PATH = os.environ.get("MYSTICGSI_LOCK", ".build.lock")
+LOCK_PATH = os.environ.get("HERIBERTGSI_LOCK", ".build.lock")
 
 
 def _try_lock(fh) -> bool:

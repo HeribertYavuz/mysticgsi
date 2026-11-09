@@ -1,4 +1,4 @@
-# MysticGSI
+# HeribertGSI
 
 A tool to build a GSI (Generic System Image) from stock Android firmware.
 
@@ -29,7 +29,7 @@ This project requires Python 3.10+.
 On macOS, install Homebrew and Xcode Command Line Tools first.
 
 ```sh
-git clone https://github.com/MysticGSI/mysticgsi.git && cd mysticgsi
+git clone https://github.com/HeribertGSI/heribertgsi.git && cd heribertgsi
 ./setup_host.py
 ```
 
@@ -44,7 +44,7 @@ winget install --id Git.Git --exact --source winget
 ```
 
 ```cmd
-git clone https://github.com/MysticGSI/mysticgsi.git && cd mysticgsi
+git clone https://github.com/HeribertGSI/heribertgsi.git && cd heribertgsi
 python setup_host.py
 ```
 

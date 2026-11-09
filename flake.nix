@@ -1,5 +1,5 @@
 {
-  description = "MysticGSI -- GSI build pipeline";
+  description = "HeribertGSI -- GSI build pipeline";
 
   # Resolved through the local flake registry so this reuses the nixpkgs
   # already in the store; flake.lock pins the exact revision afterwards.
@@ -38,12 +38,12 @@
         in
         {
           default = pkgs.mkShell {
-            name = "mysticgsi";
+            name = "heribertgsi";
             packages = [ python ] ++ runtimeTools;
             shellHook = ''
               export PYTHONPATH="$PWD''${PYTHONPATH:+:$PYTHONPATH}"
               export PYTHONDONTWRITEBYTECODE=1
-              echo "mysticgsi dev shell -- $(python3 --version)"
+              echo "heribertgsi dev shell -- $(python3 --version)"
             '';
           };
         });

@@ -1,5 +1,5 @@
 """
-MysticGSI Tools Package.
+HeribertGSI Tools Package.
 Cross-platform firmware extraction, filesystem unpacking, and image building.
 """
 

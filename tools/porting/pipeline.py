@@ -294,7 +294,7 @@ def put_mystic_build_display_id(ctx: PatchContext) -> None:
         # A product build.prop may be empty when the ROM ships none.
         keys = prop.exists_any(props)
         if keys:
-            fsops.set_props(prop.path, keys[0], "Ported.Using.MysticGSI.Tool")
+            fsops.set_props(prop.path, keys[0], "Ported.Using.HeribertGSI.Tool")
 
 
 def nuke_ab_files(ctx: PatchContext) -> None:

@@ -1,0 +1,121 @@
+name: HeribertGSI Builder
+
+on:
+  workflow_dispatch:
+    inputs:
+      rom_url:
+        description: "Direct download URL for firmware (OTA zip, payload.bin, fastboot package, super.img, etc.)"
+        required: true
+        type: string
+      rom_name:
+        description: "Build identifier name (e.g. generic, pixel, miui)"
+        required: true
+        default: "generic"
+        type: string
+      rom_type:
+        description: "ROM type (auto, pixel, miui, hyperos, oxygenos, oneui, nothing, etc.)"
+        required: false
+        default: "auto"
+        type: string
+      compress:
+        description: "Compress built output into a ZIP archive"
+        required: false
+        default: true
+        type: boolean
+      no_debloat:
+        description: "Keep apps that patch set would normally debloat"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build GSI Image
+    runs-on: ubuntu-latest
+    steps:
+      - name: Free Disk Space (Ubuntu Runner)
+        run: |
+          echo "Initial available space:"
+          df -h /
+          sudo rm -rf /usr/share/dotnet
+          sudo rm -rf /usr/local/lib/android
+          sudo rm -rf /opt/ghc
+          sudo rm -rf /opt/hostedtoolcache/CodeQL
+          sudo docker image prune --all --force || true
+          echo "Cleaned available space:"
+          df -h /
+
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install System Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y aria2 openssl patch ca-certificates libarchive-tools curl xz-utils
+          python3 -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Build GSI
+        run: |
+          BUILD_ARGS=(build "${{ inputs.rom_name }}" "${{ inputs.rom_url }}" --type "${{ inputs.rom_type }}")
+          if [ "${{ inputs.compress }}" = "true" ]; then
+            BUILD_ARGS+=(--compress)
+          fi
+          if [ "${{ inputs.no_debloat }}" = "true" ]; then
+            BUILD_ARGS+=(--no-debloat)
+          fi
+          python3 cli.py "${BUILD_ARGS[@]}"
+
+      - name: Prepare Artifacts and Checksums
+        if: success()
+        run: |
+          mkdir -p release_artifacts
+          find out/ -type f \( -name "*.img" -o -name "*.zip" -o -name "*.txt" \) -exec cp -v {} release_artifacts/ \;
+          cd release_artifacts
+          # Compress standalone .img files to xz if not already zipped
+          for img in *.img; do
+            if [ -f "$img" ]; then
+              echo "Compressing $img..."
+              xz -9 -v -T0 "$img"
+            fi
+          done
+          sha256sum * > SHA256SUM.txt
+          echo "Prepared artifacts:"
+          ls -lh
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        if: success()
+        with:
+          name: "HeribertGSI Build ${{ inputs.rom_name }} (#${{ github.run_number }})"
+          tag_name: "v${{ github.run_number }}-${{ inputs.rom_name }}"
+          draft: false
+          prerelease: false
+          files: release_artifacts/*
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Upload Build Artifacts
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: "HeribertGSI-${{ inputs.rom_name }}-${{ github.run_id }}"
+          path: release_artifacts/
+          retention-days: 7

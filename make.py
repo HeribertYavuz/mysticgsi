@@ -476,7 +476,7 @@ class RomPorter:
         output_name = sanitize_name(
             f"{self.get_rom_name()}-{self.device_codename}"
             f"-{self.android_version}-{self.build_incremental}"
-            f"-AB-{date}-MysticGSI"
+            f"-AB-{date}-HeribertGSI"
         )
         if self.no_merge:
             output_name += "-separate"

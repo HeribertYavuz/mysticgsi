@@ -315,7 +315,7 @@ def avb_key_path(value):
 def main():
     configure_environment()
     ap = argparse.ArgumentParser(
-        description="CLI entry point for mysticgsi builds."
+        description="CLI entry point for heribertgsi builds."
     )
     sub = ap.add_subparsers(dest="command", required=True)
 
