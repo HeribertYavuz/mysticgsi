@@ -17,19 +17,24 @@ on:
         required: false
         default: "auto"
         type: string
-      compress:
-        description: "Compress built output into a ZIP archive"
-        required: false
-        default: true
-        type: boolean
       no_debloat:
         description: "Keep apps that patch set would normally debloat"
         required: false
         default: false
         type: boolean
+      upload_sourceforge:
+        description: "Upload .img.xz to SourceForge (uses SF_USER, SF_PROJECT and SF_PASS or SF_SSH_KEY secrets)"
+        required: false
+        default: true
+        type: boolean
+      sf_folder:
+        description: "SourceForge target subdirectory (defaults to rom_name)"
+        required: false
+        default: ""
+        type: string
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
@@ -68,16 +73,13 @@ jobs:
       - name: Install System Dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y aria2 openssl patch ca-certificates libarchive-tools curl xz-utils
+          sudo apt-get install -y aria2 openssl patch ca-certificates libarchive-tools curl xz-utils rsync sshpass
           python3 -m pip install --upgrade pip
           pip install -r requirements.txt
 
       - name: Build GSI
         run: |
           BUILD_ARGS=(build "${{ inputs.rom_name }}" "${{ inputs.rom_url }}" --type "${{ inputs.rom_type }}")
-          if [ "${{ inputs.compress }}" = "true" ]; then
-            BUILD_ARGS+=(--compress)
-          fi
           if [ "${{ inputs.no_debloat }}" = "true" ]; then
             BUILD_ARGS+=(--no-debloat)
           fi
@@ -87,9 +89,8 @@ jobs:
         if: success()
         run: |
           mkdir -p release_artifacts
-          find out/ -type f \( -name "*.img" -o -name "*.zip" -o -name "*.txt" \) -exec cp -v {} release_artifacts/ \;
+          find out/ -type f \( -name "*.img" -o -name "*.txt" \) -exec cp -v {} release_artifacts/ \;
           cd release_artifacts
-          # Compress standalone .img files to xz if not already zipped
           for img in *.img; do
             if [ -f "$img" ]; then
               echo "Compressing $img..."
@@ -100,17 +101,50 @@ jobs:
           echo "Prepared artifacts:"
           ls -lh
 
-      - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
-        if: success()
-        with:
-          name: "HeribertGSI Build ${{ inputs.rom_name }} (#${{ github.run_number }})"
-          tag_name: "v${{ github.run_number }}-${{ inputs.rom_name }}"
-          draft: false
-          prerelease: false
-          files: release_artifacts/*
+      - name: Upload to SourceForge
+        if: success() && inputs.upload_sourceforge
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SF_USER: ${{ secrets.SF_USER }}
+          SF_PROJECT: ${{ secrets.SF_PROJECT }}
+          SF_PASS: ${{ secrets.SF_PASS }}
+          SF_SSH_KEY: ${{ secrets.SF_SSH_KEY }}
+          SF_FOLDER: ${{ inputs.sf_folder || inputs.rom_name }}
+        run: |
+          if [ -z "$SF_USER" ] || [ -z "$SF_PROJECT" ]; then
+            echo "SF_USER and SF_PROJECT secrets are required" >&2
+            exit 1
+          fi
+          if [ -z "$SF_SSH_KEY" ] && [ -z "$SF_PASS" ]; then
+            echo "Set either SF_PASS or SF_SSH_KEY secret" >&2
+            exit 1
+          fi
+
+          dir="${SF_FOLDER#/}"
+          dir="${dir%/}"
+          stage="sf_stage"
+          target="${stage}${dir:+/$dir}"
+          mkdir -p "$target"
+          ln -f release_artifacts/* "$target/"
+
+          dest="${SF_USER}@frs.sourceforge.net:/home/frs/project/${SF_PROJECT}/"
+          if [ -n "$SF_SSH_KEY" ]; then
+            mkdir -p ~/.ssh
+            printf '%s\n' "$SF_SSH_KEY" > ~/.ssh/sf_key
+            chmod 600 ~/.ssh/sf_key
+            rsync -rtvP --omit-dir-times \
+              -e "ssh -i ~/.ssh/sf_key -o StrictHostKeyChecking=accept-new" \
+              "${stage}/" "$dest"
+          else
+            export SSHPASS="$SF_PASS"
+            sshpass -e rsync -rtvP --omit-dir-times \
+              -e "ssh -o StrictHostKeyChecking=accept-new -o PreferredAuthentications=keyboard-interactive,password -o PubkeyAuthentication=no" \
+              "${stage}/" "$dest"
+          fi
+
+          url="https://sourceforge.net/projects/${SF_PROJECT}/files/${dir:+$dir/}"
+          echo "Uploaded to: $url"
+          echo "### SourceForge Upload" >> "$GITHUB_STEP_SUMMARY"
+          echo "Files uploaded to [$url]($url)" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload Build Artifacts
         uses: actions/upload-artifact@v4
