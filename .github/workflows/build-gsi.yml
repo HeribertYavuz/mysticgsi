@@ -28,9 +28,9 @@ on:
         default: true
         type: boolean
       sf_folder:
-        description: "SourceForge target subdirectory (defaults to rom_name)"
+        description: "SourceForge target subdirectory"
         required: false
-        default: ""
+        default: "GSI"
         type: string
 
 permissions:
@@ -124,7 +124,7 @@ jobs:
           stage="sf_stage"
           target="${stage}${dir:+/$dir}"
           mkdir -p "$target"
-          ln -f release_artifacts/* "$target/"
+          ln -f release_artifacts/*.img.xz "$target/"
 
           dest="${SF_USER}@frs.sourceforge.net:/home/frs/project/${SF_PROJECT}/"
           if [ -n "$SF_SSH_KEY" ]; then
